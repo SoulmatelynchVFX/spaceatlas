@@ -360,3 +360,19 @@ python -m storage_inspector --path "D:/Your/Explicit/Folder" --progress
 stdout 的 JSON、CSV、NDJSON 格式保持原样，--output 文件也不包含进度。CSV 本来在 stderr 输出最终 JSON 状态；开启进度后，应区分带 progress 前缀的行与无前缀的最终状态，不再将整个 stderr 当一份 JSON。NDJSON 的完整性仍以 stdout 的 summary 事件和退出码为准，不能以 stderr 的 finished 代替最终报告。
 
 进度诊断写入失败时返回 1，不将它算作源文件访问错误；安全导出不提交这份新报告，原文件保留。不自动重试或写入其他位置。
+
+## 实际访问条目数上限
+
+`--path` / `--app` 可添加 `--max-entries N`，N 必须为正整数；默认不限制，不能用于 --list-apps。扫描报告增加 max_entries（未指定为 null）和 entries_visited（默认也统计）。
+
+```powershell
+python -m storage_inspector --path "D:\Example" --max-entries 10000 --max-seconds 5
+```
+
+显式根路径也算一个条目；之后每个枚举到并开始处理的路径在 lstat 前计数。目录、大小/扩展名/通配符过滤项、被排除的目录、硬链接别名、跳过的链接或离线项、元数据读取失败项均消耗一个名额。目录枚举失败没有取得新条目时只增加错误，不虚构条目数。不遍历被排除或深度截断的后代，不估算未知数量。应用安装目录的安全预检和注册表查询不计入此目录扫描计数。
+
+--max-files 限制已计入且去重后的普通文件；--max-entries 限制访问路径条目，因此全被过滤的目录也能及时停止。达到条目上限时保守返回 stop_reason=max_entries、partial=true、退出码 2，即使实际恰好全部访问；不额外取得下一项来证明枚举结束。根目录上限为 1 时只处理根元数据，不打开该目录。完成枚举且未达到任何上限时保留 stop_reason=null。
+
+三项上限可组合：每轮按时长、已计入文件数、已访问条目数检查；同时触及时优先 max_seconds，其次 max_files，再次 max_entries。到达上限的目录不再打开。活动目录迭代器会关闭；中断仍为 interrupted/130。JSON、CSV 状态和 NDJSON 结束汇总包含相同计数与停止原因；--progress 的最终 stderr 状态同步保留停止原因，stdout 仍为所选格式。
+
+此参数只限制扫描器访问条目数，不是精确内存/耗时上限，无法中断阻塞的系统调用；结果仍只代表已观察范围，不等于完整占用或可清理容量。schema_version 仍为 1 的兼容字段增补。

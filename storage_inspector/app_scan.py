@@ -12,6 +12,7 @@ from .path_glob import validate_exclude_patterns
 from .directory_tree import validate_tree_depth
 from .ranking import ranking_options
 from .file_types import load_file_types
+from .scanner import validate_max_entries
 
 
 def valid_install_location(value: str) -> bool:
@@ -31,8 +32,10 @@ def inspect_app(inventory: InventoryResult, app_id: str, *, max_files=None, max_
                 top_files=None, exclude_dirs=None, by_extension=False, by_directory=False,
                 on_file=None, max_depth=None, min_size=None, include_ext=None, exclude_ext=None,
                 exclude_patterns=None, by_mtime=False, tree_depth=None, sort=None, limit=None,
-                by_type=False, by_location=False, max_error_details=MAX_ERROR_DETAILS, on_progress=None) -> dict:
+                by_type=False, by_location=False, max_error_details=MAX_ERROR_DETAILS, on_progress=None,
+                max_entries=None) -> dict:
     validate_max_error_details(max_error_details)
+    validate_max_entries(max_entries)
     validate_limits(max_files, max_seconds)
     validate_max_depth(max_depth)
     validate_tree_depth(tree_depth)
@@ -78,6 +81,7 @@ def inspect_app(inventory: InventoryResult, app_id: str, *, max_files=None, max_
     stats = directory_stats(path, max_files=max_files, max_seconds=max_seconds,
                             top_files=top_files, exclude_dirs=excluded_names, by_extension=by_extension,
                             by_directory=by_directory,
+                            **({"max_entries": max_entries} if max_entries is not None else {}),
                             **({"max_error_details": max_error_details}
                                if max_error_details != MAX_ERROR_DETAILS else {}),
                             **({"on_progress": on_progress} if on_progress is not None else {}),

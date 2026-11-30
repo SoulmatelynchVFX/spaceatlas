@@ -155,3 +155,5 @@ AI 的目标是把扫描事实和规则证据转成简短、具体的解释，�
 `--max-error-details N` 控制指定范围的扫描错误明细上限（默认 100，0 仅保留总数）；报告同时给出 `error_details_omitted`，错误总数、部分结果与退出码不受明细上限影响，详见 [扫描错误明细](docs/storage-inspector.md#控制扫描错误明细)。
 
 `--progress` 可将已计入文件数、逻辑字节数及错误/跳过等计数输出到 stderr，默认关闭；不预扫总量、不显示百分比，stdout 报告保持原格式。CSV 使用者需区分带 `progress ` 前缀的行和最终状态，详见 [扫描进度](docs/storage-inspector.md#可选扫描进度)。
+
+也可用 `--max-entries 10000` 限制实际访问的路径条目数，包含根、目录、过滤项和硬链接别名，区别于只限制已计入文件的 --max-files。达到上限返回带 `entries_visited`、`stop_reason=max_entries` 的部分结果；见 [条目上限说明](docs/storage-inspector.md#实际访问条目数上限)。

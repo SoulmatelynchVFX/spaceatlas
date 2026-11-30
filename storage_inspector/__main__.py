@@ -19,6 +19,7 @@ from .path_glob import validate_exclude_patterns
 from .ranking import ranking_options
 from .file_types import load_file_types
 from .progress import ProgressReporter, ProgressOutputError
+from .scanner import validate_max_entries
 
 
 SCHEMA_VERSION = 1
@@ -33,6 +34,7 @@ def _main(argv=None):
     parser.add_argument("--progress", action="store_true", help="向 stderr 输出扫描进度，默认关闭")
     parser.add_argument("--max-error-details", type=int, help="扫描错误明细上限，默认 100；0 只保留总数")
     parser.add_argument("--max-files", type=int, help="扫描至多计入指定数量的文件，必须为正整数")
+    parser.add_argument("--max-entries", type=int, help="至多访问指定数量的路径条目（含根、目录和过滤项），正整数")
     parser.add_argument("--max-seconds", type=float, help="扫描时长软限制（秒），必须为有限正数")
     parser.add_argument("--max-depth", type=int, help="扫描深度硬上限（非负整数）；根为 0，边界目录不展开")
     parser.add_argument("--min-size", type=parse_min_size,
@@ -68,6 +70,7 @@ def _main(argv=None):
         if args.max_error_details is not None:
             validate_max_error_details(args.max_error_details)
         validate_limits(args.max_files, args.max_seconds)
+        validate_max_entries(args.max_entries)
         validate_max_depth(args.max_depth)
         validate_tree_depth(args.tree_depth)
         validate_top_files(args.top_files)
@@ -120,6 +123,8 @@ def _main(argv=None):
         parser.error("--by-mtime 仅用于 --path 或 --app，不能用于 --list-apps")
     if args.list_apps and args.tree_depth is not None:
         parser.error("--tree-depth 仅用于 --path 或 --app，不能用于 --list-apps")
+    if args.list_apps and args.max_entries is not None:
+        parser.error("--max-entries 仅用于 --path 或 --app，不能用于 --list-apps")
     inventory = None
     if args.list_apps or args.app is not None:
         if os.name != "nt":
@@ -146,6 +151,8 @@ def _render(args, inventory, excluded_names, output):
         scan_options["on_progress"] = ProgressReporter(sys.stderr).update
     if args.max_error_details is not None:
         scan_options["max_error_details"] = args.max_error_details
+    if args.max_entries is not None:
+        scan_options["max_entries"] = args.max_entries
     if args.max_depth is not None:
         scan_options["max_depth"] = args.max_depth
     if args.min_size is not None:

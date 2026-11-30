@@ -32,6 +32,11 @@ def validate_max_error_details(value):
         raise ValueError("max-error-details 必须是非负整数")
 
 
+def validate_max_entries(value):
+    if value is not None and (type(value) is not int or value <= 0):
+        raise ValueError("max-entries 必须是正整数")
+
+
 @dataclass
 class DirectoryStats:
     path: str
@@ -70,9 +75,12 @@ class DirectoryStats:
     type_summary: list[dict] = field(default_factory=list)
     location_summary: list[dict] = field(default_factory=list)
     max_error_details: int = MAX_ERROR_DETAILS
+    max_entries: int | None = None
+    entries_visited: int = 0
 
     def __post_init__(self):
         validate_max_error_details(self.max_error_details)
+        validate_max_entries(self.max_entries)
 
     @property
     def error_details_omitted(self):
@@ -190,8 +198,9 @@ def directory_stats(path: Path, *, max_files=None, max_seconds=None, top_files=N
                     on_file=None, max_depth=None, min_size=None,
                     include_ext=None, exclude_ext=None, exclude_patterns=None,
                     by_mtime=False, tree_depth=None, sort=None, limit=None, by_type=False, by_location=False,
-                    max_error_details=MAX_ERROR_DETAILS, on_progress=None) -> DirectoryStats:
+                    max_error_details=MAX_ERROR_DETAILS, on_progress=None, max_entries=None) -> DirectoryStats:
     validate_max_error_details(max_error_details)
+    validate_max_entries(max_entries)
     validate_limits(max_files, max_seconds)
     validate_max_depth(max_depth)
     validate_tree_depth(tree_depth)
@@ -210,7 +219,7 @@ def directory_stats(path: Path, *, max_files=None, max_seconds=None, top_files=N
     result = DirectoryStats(str(root), exclude_dirs=excluded_names, max_depth=max_depth,
                             min_size=min_size, include_ext=included_exts, exclude_ext=excluded_exts,
                             exclude_patterns=normalized_patterns, tree_depth=tree_depth,
-                            max_error_details=max_error_details)
+                            max_error_details=max_error_details, max_entries=max_entries)
     tree = TreeNode(root.name or str(root)) if tree_depth is not None else None
     reference_ns = time.time_ns() if by_mtime else None
     if reference_ns is not None:
@@ -245,6 +254,9 @@ def directory_stats(path: Path, *, max_files=None, max_seconds=None, top_files=N
             if max_files is not None and result.file_count >= max_files:
                 result.stop_reason = "max_files"
                 break
+            if max_entries is not None and result.entries_visited >= max_entries:
+                result.stop_reason = "max_entries"
+                break
             parent, entries, depth = stack[-1]
             try:
                 entry = next(entries)
@@ -257,6 +269,8 @@ def directory_stats(path: Path, *, max_files=None, max_seconds=None, top_files=N
                     result.record_error(parent, error)
                 continue
             current = entry if isinstance(entry, Path) else Path(entry.path)
+            # Count paths before metadata access, filtering and hard-link deduplication.
+            result.entries_visited += 1
             file_record = None
             try:
                 info = current.lstat()
@@ -276,6 +290,9 @@ def directory_stats(path: Path, *, max_files=None, max_seconds=None, top_files=N
                         # Unopened contents are unknown, not zero-sized.
                         result.depth_limited_directories += 1
                         continue
+                    if max_entries is not None and result.entries_visited >= max_entries:
+                        result.stop_reason = "max_entries"
+                        break
                     stack.append((current, os.scandir(current), depth + 1))
                 elif stat.S_ISREG(info.st_mode):
                     # An excluded path must not hide an unexcluded hard-link alias.

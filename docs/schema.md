@@ -32,13 +32,15 @@
 | `logical_bytes` | integer | 已计入普通文件的逻辑字节数，硬链接去重；不代表磁盘分配量或可清理容量。 |
 | `logical_mib` | string | 同一 logical_bytes 换算为 MiB 的展示值，固定三位小数、四舍五入；精确计算仍使用 logical_bytes。 |
 | `file_count` | integer | 已计入且去重后的普通文件数，零字节文件也计数。 |
+| `max_entries` | integer 或 null | 实际访问路径条目上限；正整数，默认 null 不限制。 |
+| `entries_visited` | integer | 已开始处理的路径条目数，含显式根及枚举到的目录、过滤项、硬链接别名、跳过项和元数据失败项；在 lstat 前计数，不估算未展开后代。 |
 | `skipped` | integer | 遇到的链接、离线/召回属性项或特殊文件数；不估算其后代数量。 |
 | `duplicates` | integer | 因文件身份重复而未再次计入的普通文件条目数。 |
 | `error_count` | integer | 扫描读取错误总数，不受明细上限影响。 |
 | `errors` | array of object | 前 max_error_details 条扫描错误，默认最多 100 条，结构见“扫描错误”；数组长度可能小于总数。 |
 | `max_error_details` | integer | 扫描错误明细保留上限，默认 100，非负整数；0 不保留明细。 |
 | `error_details_omitted` | integer | 未保留的扫描错误明细数，始终等于 error_count - len(errors)。 |
-| `stop_reason` | string or null | `max_files`、`max_seconds`、`interrupted`；没有提前停止则为 `null`。 |
+| `stop_reason` | string or null | `max_files`、`max_entries`、`max_seconds`、`interrupted`；没有提前停止则为 `null`。 |
 | `max_depth` | integer or null | 用户指定的非负深度上限；根目标深度 0，null 表示无限制。 |
 | `depth_limited_directories` | integer | 因深度达到上限而未打开的普通目录数，包括可能的根目录；不估算其中的文件数/字节数。 |
 | `min_size` | integer or null | 规范化后的最小逻辑字节阈值，等于阈值计入；null 表示未指定，0 不过滤零字节文件。 |
