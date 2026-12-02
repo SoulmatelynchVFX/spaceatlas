@@ -32,6 +32,7 @@ def _main(argv=None):
     action.add_argument("--path", type=Path, help="只统计指定文件或目录的逻辑字节数")
     action.add_argument("--app", metavar="APP_ID", help="按清单 ID 只统计该应用声明的安装目录")
     parser.add_argument("--progress", action="store_true", help="向 stderr 输出扫描进度，默认关闭")
+    parser.add_argument("--verify", action="store_true", help="在共享条目/时间上限内再计数一次；数量一致不证明内容相同")
     parser.add_argument("--max-error-details", type=int, help="扫描错误明细上限，默认 100；0 只保留总数")
     parser.add_argument("--max-files", type=int, help="扫描至多计入指定数量的文件，必须为正整数")
     parser.add_argument("--max-entries", type=int, help="至多访问指定数量的路径条目（含根、目录和过滤项），正整数")
@@ -97,6 +98,8 @@ def _main(argv=None):
         parser.error("扫描限制仅用于 --path 或 --app，不能用于 --list-apps")
     if args.list_apps and args.progress:
         parser.error("--progress 仅用于 --path 或 --app 的目录扫描")
+    if args.list_apps and args.verify:
+        parser.error("--verify 仅用于 --path 或 --app")
     if args.list_apps and args.max_error_details is not None:
         parser.error("--max-error-details 仅用于 --path 或 --app 的扫描错误")
     if args.list_apps and args.top_files is not None:
@@ -147,6 +150,8 @@ def _render(args, inventory, excluded_names, output):
     ndjson_output = NdjsonFileWriter(output, SCHEMA_VERSION) if args.format == "ndjson" else None
     file_output = csv_output if csv_output is not None else ndjson_output
     scan_options = {"on_file": file_output.write_file} if file_output is not None else {}
+    if args.verify:
+        scan_options["verify"] = True
     if args.progress:
         scan_options["on_progress"] = ProgressReporter(sys.stderr).update
     if args.max_error_details is not None:

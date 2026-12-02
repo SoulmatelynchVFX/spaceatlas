@@ -157,3 +157,8 @@ AI 的目标是把扫描事实和规则证据转成简短、具体的解释，�
 `--progress` 可将已计入文件数、逻辑字节数及错误/跳过等计数输出到 stderr，默认关闭；不预扫总量、不显示百分比，stdout 报告保持原格式。CSV 使用者需区分带 `progress ` 前缀的行和最终状态，详见 [扫描进度](docs/storage-inspector.md#可选扫描进度)。
 
 也可用 `--max-entries 10000` 限制实际访问的路径条目数，包含根、目录、过滤项和硬链接别名，区别于只限制已计入文件的 --max-files。达到上限返回带 `entries_visited`、`stop_reason=max_entries` 的部分结果；见 [条目上限说明](docs/storage-inspector.md#实际访问条目数上限)。
+
+
+### 小范围计数核验
+
+`--verify` 可在指定范围内二次计数，报告数量是否一致。两遍共享最多 10000 个访问条目和 10 秒软时限，支持更小的显式上限。数量相同不证明文件内容或大小相同；不一致或未完整核验返回非零状态。详细边界见 [使用文档](docs/storage-inspector.md) 与 [报告契约](docs/schema.md)。

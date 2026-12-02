@@ -34,6 +34,7 @@
 | `file_count` | integer | 已计入且去重后的普通文件数，零字节文件也计数。 |
 | `max_entries` | integer 或 null | 实际访问路径条目上限；正整数，默认 null 不限制。 |
 | `entries_visited` | integer | 已开始处理的路径条目数，含显式根及枚举到的目录、过滤项、硬链接别名、跳过项和元数据失败项；在 lstat 前计数，不估算未展开后代。 |
+| `verification` | object 或 null | 默认 null；--verify 的二次计数状态，见“二次计数核验”。 |
 | `skipped` | integer | 遇到的链接、离线/召回属性项或特殊文件数；不估算其后代数量。 |
 | `duplicates` | integer | 因文件身份重复而未再次计入的普通文件条目数。 |
 | `error_count` | integer | 扫描读取错误总数，不受明细上限影响。 |
@@ -315,3 +316,12 @@ error_count 是实际捕获的读取错误事件数，不估算未打开目录�
 `--progress` 是 stderr 上的独立诊断流，不改变 schema_version 1 的报告字段，不写入 --output。其行格式为 `progress {JSON}`，JSON 含 state、file_count、logical_bytes、error_count、skipped、duplicates、partial、stop_reason。计数和字节数来自当前扫描状态；state 为 scanning 或 finished，finished 不代表报告输出成功或扫描完整。报告、NDJSON summary 和退出码仍为最终结果依据。
 
 普通更新至多每秒一次，最终更新无条件发送；仅在扫描循环推进时触发，不预扫总量、不承诺阻塞期间更新。CSV stderr 的无前缀最终 JSON 状态在进度行之后输出。默认关闭时不增加任何进度行；使用方式与失败边界见 storage-inspector.md。
+
+
+## 二次计数核验
+
+`--verify` 只在显式 --path 或 --app 范围再计数一次普通文件，继承目录名/路径/扩展名/最小大小过滤、硬链接去重和深度边界，不读取文件正文。两遍合计最多访问 min(--max-entries, 10000) 个条目，共用 min(--max-seconds, 10) 秒软时限；未指定时分别为 10000 与 10。第一遍的 entries_visited 与第二遍的 second_entries_visited 分开报告，二者之和不超过 entry_limit。达到边界时保守视为未完整核验。
+
+verification 默认 null；启用后为对象，包含 status、reason、first_count、second_count、difference、second_entries_visited、second_error_count、second_skipped、second_stop_reason、entry_limit、time_limit_seconds。status 为 counts_match、count_mismatch 或 incomplete。只有两遍均完整遍历所选范围才给 difference，值为 second_count 减 first_count；没有执行第二遍时 second_count 为 null，任何未完整核验的 difference 为 null。数量不一致或未完整核验使扫描 partial=true，正常退出 2；核验阶段中断为 130。第一遍的文件数、字节数、文件明细和分组保持原观察值，不用第二遍覆盖。
+
+错误、链接/离线跳过、停止上限及未展开的深度目录均不得报告 counts_match。显式过滤可比较过滤后的文件数，但原 partial 标记保留；counts_match 不会把部分报告改为完整。两次计数相同仅说明数量相同，不证明文件名、身份、正文或大小一致，也不是原子快照。CSV 只在 stderr 状态附带该对象，NDJSON 只在 summary.report 附带；第二遍不重复输出文件行或事件。schema_version 仍为 1。

@@ -33,7 +33,9 @@ def inspect_app(inventory: InventoryResult, app_id: str, *, max_files=None, max_
                 on_file=None, max_depth=None, min_size=None, include_ext=None, exclude_ext=None,
                 exclude_patterns=None, by_mtime=False, tree_depth=None, sort=None, limit=None,
                 by_type=False, by_location=False, max_error_details=MAX_ERROR_DETAILS, on_progress=None,
-                max_entries=None) -> dict:
+                max_entries=None, verify=False) -> dict:
+    if type(verify) is not bool:
+        raise ValueError("verify 必须是布尔值")
     validate_max_error_details(max_error_details)
     validate_max_entries(max_entries)
     validate_limits(max_files, max_seconds)
@@ -81,6 +83,7 @@ def inspect_app(inventory: InventoryResult, app_id: str, *, max_files=None, max_
     stats = directory_stats(path, max_files=max_files, max_seconds=max_seconds,
                             top_files=top_files, exclude_dirs=excluded_names, by_extension=by_extension,
                             by_directory=by_directory,
+                            **({"verify": True} if verify else {}),
                             **({"max_entries": max_entries} if max_entries is not None else {}),
                             **({"max_error_details": max_error_details}
                                if max_error_details != MAX_ERROR_DETAILS else {}),

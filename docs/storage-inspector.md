@@ -376,3 +376,10 @@ python -m storage_inspector --path "D:\Example" --max-entries 10000 --max-second
 三项上限可组合：每轮按时长、已计入文件数、已访问条目数检查；同时触及时优先 max_seconds，其次 max_files，再次 max_entries。到达上限的目录不再打开。活动目录迭代器会关闭；中断仍为 interrupted/130。JSON、CSV 状态和 NDJSON 结束汇总包含相同计数与停止原因；--progress 的最终 stderr 状态同步保留停止原因，stdout 仍为所选格式。
 
 此参数只限制扫描器访问条目数，不是精确内存/耗时上限，无法中断阻塞的系统调用；结果仍只代表已观察范围，不等于完整占用或可清理容量。schema_version 仍为 1 的兼容字段增补。
+
+
+## 小范围二次计数
+
+使用 `--verify` 在同一显式范围做两遍计数，例如 `python -m storage_inspector --path "D:\Example" --verify --max-entries 200 --max-seconds 5`。默认两遍共享至多 10000 个访问条目和 10 秒软时限；显式给出更小的上限会进一步收紧，不能用更大值突破核验上限。根、目录、过滤项、硬链接别名和失败元数据访问仍消耗条目预算。
+
+查看 verification.status、difference 与 partial。count_mismatch 表示数量发生变化，incomplete 表示错误、跳过、中断或预算不足，不能当作核验通过。counts_match 只比较选定口径的文件数，不验证内容或大小一致。第二遍不读取正文，不输出第二份文件明细，也不扩大应用安装目录范围。CSV、NDJSON 和安全导出继续保留相同的状态边界；字段详见 schema.md。

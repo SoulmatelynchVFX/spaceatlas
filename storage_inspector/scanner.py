@@ -77,6 +77,7 @@ class DirectoryStats:
     max_error_details: int = MAX_ERROR_DETAILS
     max_entries: int | None = None
     entries_visited: int = 0
+    verification: dict | None = None
 
     def __post_init__(self):
         validate_max_error_details(self.max_error_details)
@@ -92,7 +93,8 @@ class DirectoryStats:
                     self.excluded_directories or self.depth_limited_directories or
                     self.size_filtered_files or self.extension_filtered_files or
                     self.pattern_excluded_directories or self.pattern_excluded_files or
-                    self.mtime_buckets.get("unknown", {}).get("file_count", 0))
+                    self.mtime_buckets.get("unknown", {}).get("file_count", 0) or
+                    (self.verification is not None and self.verification["status"] != "counts_match"))
 
     def record_error(self, path, error):
         self.error_count += 1
@@ -198,7 +200,8 @@ def directory_stats(path: Path, *, max_files=None, max_seconds=None, top_files=N
                     on_file=None, max_depth=None, min_size=None,
                     include_ext=None, exclude_ext=None, exclude_patterns=None,
                     by_mtime=False, tree_depth=None, sort=None, limit=None, by_type=False, by_location=False,
-                    max_error_details=MAX_ERROR_DETAILS, on_progress=None, max_entries=None) -> DirectoryStats:
+                    max_error_details=MAX_ERROR_DETAILS, on_progress=None, max_entries=None,
+                    verify=False, _count_only=False) -> DirectoryStats:
     validate_max_error_details(max_error_details)
     validate_max_entries(max_entries)
     validate_limits(max_files, max_seconds)
@@ -206,6 +209,19 @@ def directory_stats(path: Path, *, max_files=None, max_seconds=None, top_files=N
     validate_tree_depth(tree_depth)
     validate_min_size(min_size)
     validate_top_files(top_files)
+    if type(verify) is not bool:
+        raise ValueError("verify 必须是布尔值")
+    if verify:
+        from .verification import verified_stats
+
+        return verified_stats(
+            path, max_files=max_files, max_seconds=max_seconds, top_files=top_files,
+            exclude_dirs=exclude_dirs, by_extension=by_extension, by_directory=by_directory,
+            on_file=on_file, max_depth=max_depth, min_size=min_size, include_ext=include_ext,
+            exclude_ext=exclude_ext, exclude_patterns=exclude_patterns, by_mtime=by_mtime,
+            tree_depth=tree_depth, sort=sort, limit=limit, by_type=by_type, by_location=by_location,
+            max_error_details=max_error_details, on_progress=on_progress, max_entries=max_entries,
+        )
     ranking = ranking_options(sort, limit, top_files, by_extension, by_directory, by_type)
     type_lookup = load_file_types() if by_type else None
     file_limit = ranking[2] if ranking and ranking[0] == "files" else top_files
@@ -314,6 +330,9 @@ def directory_stats(path: Path, *, max_files=None, max_seconds=None, top_files=N
                     if min_size is not None and info.st_size < min_size:
                         result.size_filtered_files += 1
                         result.size_filtered_bytes += info.st_size
+                        continue
+                    if _count_only:
+                        result.file_count += 1
                         continue
                     if reference_ns is not None:
                         bucket = result.mtime_buckets[modification_bucket(info, reference_ns)]
